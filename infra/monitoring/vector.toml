@@ -1,0 +1,32 @@
+# vector.toml
+[sources.kafka]
+type = "kafka"
+bootstrap_servers = ["redpanda:9092"]
+group_id = "vector-loki"
+topics = ["service-logs"]
+# Распарсить простую JSON строку в body -> log
+[transforms.parse_json]
+type = "remap" # VRL
+inputs = ["kafka"]
+source = '''
+# предполагаем, что сообщение в Kafka — JSON: {"level":"info","ts":"...","service":"web","message":"..."}
+structured = parse_json!(.message)
+. = merge(., structured)
+'''
+
+[sinks.loki]
+type = "loki"
+inputs = ["parse_json"]
+endpoint = "http://loki:3100/loki/api/v1/push"
+# фиксированные лейблы или динамические
+labels = { job = "service-logs", service = "{{ service }}" }
+encoding.timestamp.format = "RFC3339"
+
+# Экспорт метрик Vector для Prometheus
+[sources.metrics]
+type = "internal_metrics"
+
+[sinks.prometheus_push]
+type = "prometheus_remote_write"
+inputs = ["metrics"]
+endpoint = "http://prometheus:9090/api/v1/write"

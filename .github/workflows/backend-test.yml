@@ -1,0 +1,32 @@
+name: Test Planer Service
+
+on:
+  push:
+    paths:
+      - 'planer_service/**'
+  pull_request:
+    paths:
+      - 'planer_service/**'
+
+jobs:
+  test-planer_service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: planer_service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          pip install -r requirements-dev.txt
+          pip install -r requirements.txt  # если есть обычные зависимости
+      - name: Run pre-commit
+        run: pre-commit run --all-files
+      - name: Run tests with coverage
+        run: pytest --cov=./ --cov-report=xml --cov-report=term-missing
+      - name: Check coverage
+        run: |
+          coverage report --fail-under=80
